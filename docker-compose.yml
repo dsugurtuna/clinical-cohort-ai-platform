@@ -64,7 +64,7 @@ services:
     environment:
       - POSTGRES_USER=admin
       - POSTGRES_PASSWORD=secure_password
-      - POSTGRES_DB=gut_reaction_db
+      - POSTGRES_DB=clinical_cohort_db
     volumes:
       - postgres-data:/var/lib/postgresql/data
 

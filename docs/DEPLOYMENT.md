@@ -46,7 +46,7 @@ The workflow runs on pushes to `main` or `develop`, on pull requests into them, 
 | Dashboard Build | every push and PR | `npm ci`, `tsc`, `vite build` |
 | Validate K8s Manifests | every push and PR | `kubectl kustomize` + `kubeconform` against Kubernetes 1.28 schemas |
 | Integration Tests | every push and PR, after lint and Python tests | builds `docker-compose.ci.yml`, calls both services and checks the response bodies |
-| Build & Push Images | pushes and manual runs on `main`, after integration and R tests | builds all four service images and pushes them to `ghcr.io/dsugurtuna/gut-reaction-platform/<service>` |
+| Build & Push Images | pushes and manual runs on `main`, after integration and R tests | builds all four service images and pushes them to `ghcr.io/dsugurtuna/clinical-cohort-ai-platform/<service>` |
 | Deploy to Production | manual runs on `main` only | see below |
 
 The deploy job runs only when someone starts the workflow by hand (Actions, "CI/CD Pipeline",
@@ -62,7 +62,7 @@ that it renders and matches the Kubernetes 1.28 API schemas. That is a structura
 
 Known gaps before it could run:
 
-- It refers to objects it does not define: ServiceAccount `gut-reaction-sa`, PersistentVolumeClaims
+- It refers to objects it does not define: ServiceAccount `clinical-cohort-sa`, PersistentVolumeClaims
   `nlp-model-pvc` and `audit-logs-pvc`, Secret `vlm-credentials`, Services `clinical-ingestion` and
   `genomic-bridge` (Ingress backends), and a Postgres service.
 - `default-deny-all` blocks all egress and no policy allows any back, so pods cannot resolve DNS.
@@ -71,7 +71,7 @@ Known gaps before it could run:
 - Pods carry `prometheus.io/scrape` annotations, but neither service exposes `/metrics`.
 - Images use the `latest` tag with `imagePullPolicy: Always`. Pin a digest or the `sha-` tag that
   CI pushes.
-- The Ingress host is `api.gut-reaction.example.org`, a placeholder.
+- The Ingress host is `api.clinical-cohort.example.org`, a placeholder.
 - There is no overlay per environment (`overlays/` does not exist).
 
 ## Terraform (`infrastructure/terraform/aws`)

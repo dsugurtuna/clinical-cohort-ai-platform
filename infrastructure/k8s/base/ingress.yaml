@@ -1,8 +1,8 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: gut-reaction-ingress
-  namespace: gut-reaction
+  name: clinical-cohort-ingress
+  namespace: clinical-cohort
   annotations:
     kubernetes.io/ingress.class: nginx
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
@@ -12,10 +12,10 @@ metadata:
 spec:
   tls:
     - hosts:
-        - api.gut-reaction.example.org
-      secretName: gut-reaction-tls
+        - api.clinical-cohort.example.org
+      secretName: clinical-cohort-tls
   rules:
-    - host: api.gut-reaction.example.org
+    - host: api.clinical-cohort.example.org
       http:
         paths:
           - path: /api/v1/nlp
@@ -51,7 +51,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny-all
-  namespace: gut-reaction
+  namespace: clinical-cohort
 spec:
   podSelector: {}
   policyTypes:
@@ -62,7 +62,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-ingress-to-services
-  namespace: gut-reaction
+  namespace: clinical-cohort
 spec:
   podSelector:
     matchLabels:
@@ -89,7 +89,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: services-to-database
-  namespace: gut-reaction
+  namespace: clinical-cohort
 spec:
   podSelector:
     matchLabels:

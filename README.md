@@ -1,7 +1,9 @@
-# Gut Reaction Platform
+# Clinical Cohort AI Platform
 
-[![CI/CD Pipeline](https://github.com/dsugurtuna/gut-reaction-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dsugurtuna/gut-reaction-platform/actions/workflows/ci.yml)
+[![CI/CD Pipeline](https://github.com/dsugurtuna/clinical-cohort-ai-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dsugurtuna/clinical-cohort-ai-platform/actions/workflows/ci.yml)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+
+> **Note:** Independent open-source reference architecture on synthetic data; unaffiliated with any clinical study, health data hub, or employer.
 
 A reference implementation of a small clinical research data platform: four services that flag
 clinical events in free text, check redacted documents for leaked identifiers, standardise hospital
@@ -62,8 +64,8 @@ These commands run the same checks as CI. They need Python 3.11, and R with `tes
 `tibble`, `stringr` and `checkmate` for the R tests. No API keys and no Docker.
 
 ```bash
-git clone https://github.com/dsugurtuna/gut-reaction-platform.git
-cd gut-reaction-platform
+git clone https://github.com/dsugurtuna/clinical-cohort-ai-platform.git
+cd clinical-cohort-ai-platform
 make test     # Python (pytest) and R (testthat) unit tests; creates .venv-nlp and .venv-auditor
 make lint     # ruff 0.16.9, as pinned in CI
 make ui       # needs Node.js 22: type-check and build the dashboard

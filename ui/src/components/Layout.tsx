@@ -22,7 +22,7 @@ export default function Layout({ children }: LayoutProps) {
       <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-lg">
         <div className="flex h-16 items-center justify-center border-b border-gray-200">
           <h1 className="text-xl font-bold text-gray-900">
-            🧬 Gut Reaction
+            🧬 Clinical Cohort AI
           </h1>
         </div>
         <nav className="mt-6 px-3">

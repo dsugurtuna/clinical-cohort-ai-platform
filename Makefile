@@ -1,5 +1,5 @@
 # ============================================================================
-# Gut Reaction Platform - Makefile
+# Clinical Cohort AI Platform - Makefile
 # ============================================================================
 # Every target here is one that CI also runs, or a thin wrapper around docker
 # compose. Python targets create one virtual environment per service, because

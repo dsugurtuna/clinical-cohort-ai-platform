@@ -1,5 +1,5 @@
 # ==============================================================================
-# Gut Reaction Platform - AWS Infrastructure
+# Clinical Cohort AI Platform - AWS Infrastructure
 # ==============================================================================
 
 terraform {
@@ -21,7 +21,7 @@ terraform {
   }
   
   backend "s3" {
-    bucket         = "gut-reaction-terraform-state"
+    bucket         = "clinical-cohort-terraform-state"
     key            = "infrastructure/terraform.tfstate"
     region         = "eu-west-2"
     encrypt        = true
@@ -34,7 +34,7 @@ provider "aws" {
   
   default_tags {
     tags = {
-      Project     = "gut-reaction"
+      Project     = "clinical-cohort"
       Environment = var.environment
       ManagedBy   = "terraform"
       Owner       = "dsugurtuna"
@@ -50,7 +50,7 @@ module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 5.0"
   
-  name = "gut-reaction-${var.environment}"
+  name = "clinical-cohort-${var.environment}"
   cidr = var.vpc_cidr
   
   azs              = var.availability_zones
@@ -73,12 +73,12 @@ module "vpc" {
   # Tags for EKS
   public_subnet_tags = {
     "kubernetes.io/role/elb"                              = 1
-    "kubernetes.io/cluster/gut-reaction-${var.environment}" = "owned"
+    "kubernetes.io/cluster/clinical-cohort-${var.environment}" = "owned"
   }
   
   private_subnet_tags = {
     "kubernetes.io/role/internal-elb"                     = 1
-    "kubernetes.io/cluster/gut-reaction-${var.environment}" = "owned"
+    "kubernetes.io/cluster/clinical-cohort-${var.environment}" = "owned"
   }
 }
 
@@ -90,7 +90,7 @@ module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 19.0"
   
-  cluster_name    = "gut-reaction-${var.environment}"
+  cluster_name    = "clinical-cohort-${var.environment}"
   cluster_version = "1.28"
   
   vpc_id     = module.vpc.vpc_id
@@ -134,7 +134,7 @@ module "eks" {
       
       tags = {
         "k8s.io/cluster-autoscaler/enabled"                     = "true"
-        "k8s.io/cluster-autoscaler/gut-reaction-${var.environment}" = "owned"
+        "k8s.io/cluster-autoscaler/clinical-cohort-${var.environment}" = "owned"
       }
     }
     
@@ -188,7 +188,7 @@ module "rds" {
   source  = "terraform-aws-modules/rds/aws"
   version = "~> 6.0"
   
-  identifier = "gut-reaction-${var.environment}"
+  identifier = "clinical-cohort-${var.environment}"
   
   engine               = "postgres"
   engine_version       = "15.4"
@@ -199,7 +199,7 @@ module "rds" {
   allocated_storage     = var.db_allocated_storage
   max_allocated_storage = var.db_max_allocated_storage
   
-  db_name  = "gut_reaction_db"
+  db_name  = "clinical_cohort_db"
   username = "admin"
   port     = 5432
   
@@ -249,7 +249,7 @@ module "rds_security_group" {
   source  = "terraform-aws-modules/security-group/aws"
   version = "~> 5.0"
   
-  name        = "gut-reaction-rds-${var.environment}"
+  name        = "clinical-cohort-rds-${var.environment}"
   description = "Security group for RDS PostgreSQL"
   vpc_id      = module.vpc.vpc_id
   
@@ -272,7 +272,7 @@ module "kms" {
   source  = "terraform-aws-modules/kms/aws"
   version = "~> 2.0"
   
-  description = "KMS key for Gut Reaction ${var.environment}"
+  description = "KMS key for Clinical Cohort AI ${var.environment}"
   
   key_administrators = [
     data.aws_caller_identity.current.arn
@@ -282,7 +282,7 @@ module "kms" {
     module.eks.cluster_iam_role_arn
   ]
   
-  aliases = ["gut-reaction/${var.environment}"]
+  aliases = ["clinical-cohort/${var.environment}"]
 }
 
 # ------------------------------------------------------------------------------
@@ -290,7 +290,7 @@ module "kms" {
 # ------------------------------------------------------------------------------
 
 resource "aws_elasticache_cluster" "redis" {
-  cluster_id           = "gut-reaction-${var.environment}"
+  cluster_id           = "clinical-cohort-${var.environment}"
   engine               = "redis"
   node_type            = var.redis_node_type
   num_cache_nodes      = 1
@@ -301,12 +301,12 @@ resource "aws_elasticache_cluster" "redis" {
   security_group_ids = [module.redis_security_group.security_group_id]
   
   tags = {
-    Name = "gut-reaction-redis-${var.environment}"
+    Name = "clinical-cohort-redis-${var.environment}"
   }
 }
 
 resource "aws_elasticache_subnet_group" "redis" {
-  name       = "gut-reaction-redis-${var.environment}"
+  name       = "clinical-cohort-redis-${var.environment}"
   subnet_ids = module.vpc.private_subnets
 }
 
@@ -314,7 +314,7 @@ module "redis_security_group" {
   source  = "terraform-aws-modules/security-group/aws"
   version = "~> 5.0"
   
-  name        = "gut-reaction-redis-${var.environment}"
+  name        = "clinical-cohort-redis-${var.environment}"
   description = "Security group for ElastiCache Redis"
   vpc_id      = module.vpc.vpc_id
   
@@ -342,7 +342,7 @@ data "aws_region" "current" {}
 # ------------------------------------------------------------------------------
 
 resource "aws_iam_role" "rds_monitoring" {
-  name = "gut-reaction-rds-monitoring-${var.environment}"
+  name = "clinical-cohort-rds-monitoring-${var.environment}"
   
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

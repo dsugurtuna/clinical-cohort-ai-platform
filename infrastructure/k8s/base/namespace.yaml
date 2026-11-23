@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: gut-reaction
+  name: clinical-cohort
   labels:
-    name: gut-reaction
+    name: clinical-cohort
     environment: production

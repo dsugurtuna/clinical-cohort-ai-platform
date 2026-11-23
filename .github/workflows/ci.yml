@@ -343,5 +343,5 @@ jobs:
 
       - name: Verify deployment
         run: |
-          kubectl rollout status deployment/phenotype-nlp -n gut-reaction
-          kubectl rollout status deployment/governance-auditor -n gut-reaction
+          kubectl rollout status deployment/phenotype-nlp -n clinical-cohort
+          kubectl rollout status deployment/governance-auditor -n clinical-cohort

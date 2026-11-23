@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: gut-reaction
+namespace: clinical-cohort
 
 resources:
   - namespace.yaml
@@ -10,7 +10,7 @@ resources:
   - ingress.yaml
 
 configMapGenerator:
-  - name: gut-reaction-config
+  - name: clinical-cohort-config
     literals:
       - LOG_LEVEL=INFO
       - ENVIRONMENT=production
@@ -19,18 +19,18 @@ secretGenerator:
   - name: database-credentials
     type: Opaque
     literals:
-      - host=postgres.gut-reaction.svc.cluster.local
+      - host=postgres.clinical-cohort.svc.cluster.local
       - port=5432
       - username=admin
       - password=CHANGE_ME_IN_PRODUCTION
-      - database=gut_reaction_db
+      - database=clinical_cohort_db
 
 images:
-  - name: ghcr.io/dsugurtuna/gut-reaction-platform/phenotype-nlp
+  - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/phenotype-nlp
     newTag: latest
-  - name: ghcr.io/dsugurtuna/gut-reaction-platform/governance-auditor
+  - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/governance-auditor
     newTag: latest
 
 commonLabels:
-  project: gut-reaction
+  project: clinical-cohort
   managed-by: kustomize
