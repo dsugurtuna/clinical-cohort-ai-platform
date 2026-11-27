@@ -12,7 +12,7 @@ const processingData = [
 ];
 
 const cohortData = [
-  { name: 'IBD Cases', value: 1250, color: '#3B82F6' },
+  { name: 'Cohort Cases', value: 1250, color: '#3B82F6' },
   { name: 'Controls', value: 2500, color: '#10B981' },
   { name: 'Pending', value: 320, color: '#F59E0B' },
 ];
@@ -115,7 +115,7 @@ export default function Dashboard() {
           {[
             { action: 'VTE extraction completed', target: 'Batch #1234', time: '2 min ago', icon: '✅' },
             { action: 'Document audit flagged', target: 'report_2024.pdf', time: '15 min ago', icon: '⚠️' },
-            { action: 'New cohort created', target: 'IBD-VTE-2024', time: '1 hour ago', icon: '📁' },
+            { action: 'New cohort created', target: 'COHORT-CLIN-DEMO-01', time: '1 hour ago', icon: '📁' },
             { action: 'Genomic linkage completed', target: '423 patients', time: '2 hours ago', icon: '🔗' },
           ].map((activity, idx) => (
             <li key={idx} className="px-6 py-4 flex items-center justify-between">

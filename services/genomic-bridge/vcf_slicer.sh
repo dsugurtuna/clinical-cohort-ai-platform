@@ -3,10 +3,8 @@
 # Genomic Variant Extraction Pipeline (VCF Slicer)
 # ==============================================================================
 # Description:
-#   Automates the extraction of specific genomic variants for Data Access 
-#   Applications (DAA). Designed to run on the HPC cluster.
-#   Ensures strict data minimization by only extracting requested regions
-#   for requested samples.
+#   Extracts requested genomic regions and sample subsets for Data Access
+#   Applications (DAA) using bcftools. Designed for synthetic/HPC batch runs.
 #
 # Usage:
 #   ./vcf_slicer.sh [DAA_ID] [GENE_REGION]
@@ -15,63 +13,80 @@
 #   ./vcf_slicer.sh REQ001 chr1:1000-2000
 # ==============================================================================
 
-set -e  # Exit immediately if a command exits with a non-zero status
+set -euo pipefail
 
-DAA_ID=$1
-REGION=$2
+DAA_ID="${1:-}"
+REGION="${2:-}"
 
-# Configuration (Mock Paths)
-INPUT_VCF="/data/genetics/release_v3/all_samples_imputed.vcf.gz"
-OUTPUT_BASE="/data/outputs"
+INPUT_VCF="${INPUT_VCF:-/var/data/synthetic/genetics/release_v3/all_samples_imputed.vcf.gz}"
+OUTPUT_BASE="${OUTPUT_BASE:-/var/data/synthetic/outputs}"
+
+# Validate inputs strictly to prevent path traversal or shell/filename issues
+if [[ -z "$DAA_ID" || -z "$REGION" ]]; then
+    echo "Usage: $0 [DAA_ID] [GENE_REGION]" >&2
+    exit 1
+fi
+
+if [[ ! "$DAA_ID" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+    echo "Error: Invalid DAA_ID format. Use alphanumeric, '-', or '_' characters only." >&2
+    exit 1
+fi
+
+if [[ ! "$REGION" =~ ^(chr)?[A-Za-z0-9_]+:[0-9]+-[0-9]+$ ]]; then
+    echo "Error: Invalid REGION format. Expected e.g. chr1:1000-2000." >&2
+    exit 1
+fi
+
+for cmd in bcftools bgzip tabix; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "Error: Required tool '$cmd' is not installed on PATH." >&2
+        exit 1
+    fi
+done
+
 OUTPUT_DIR="${OUTPUT_BASE}/${DAA_ID}"
 SAMPLE_LIST="${OUTPUT_DIR}/sample_list.txt"
+SAFE_REGION="${REGION//:/_}"
+RAW_VCF="${OUTPUT_DIR}/${DAA_ID}_${SAFE_REGION}_raw.vcf.gz"
+CLEAN_VCF="${OUTPUT_DIR}/${DAA_ID}_final_clean.vcf"
 
-# Validation
-if [ -z "$DAA_ID" ] || [ -z "$REGION" ]; then
-    echo "Usage: $0 [DAA_ID] [GENE_REGION]"
+mkdir -p "$OUTPUT_DIR"
+
+if [[ ! -f "$SAMPLE_LIST" ]]; then
+    echo "Error: Sample list not found at $SAMPLE_LIST. Run linkage_manager.R first." >&2
     exit 1
 fi
 
-if [ ! -f "$SAMPLE_LIST" ]; then
-    echo "Error: Sample list not found at $SAMPLE_LIST. Run linkage_manager.R first."
+if [[ ! -f "$INPUT_VCF" ]]; then
+    echo "Error: Input VCF not found at $INPUT_VCF." >&2
     exit 1
 fi
+
+trap 'rm -f "$RAW_VCF"' EXIT
 
 echo "Starting Variant Extraction for Project: $DAA_ID"
 echo "Region: $REGION"
-echo "Input VCF: $INPUT_VCF"
 
-# 1. Create the output directory
-mkdir -p "$OUTPUT_DIR"
-
-# 2. Extract specific samples (Air Gap Linkage)
-# We use bcftools to slice the massive VCF.
-# This step is critical for "Safe Data" compliance - we never export the full VCF.
-
-echo "Slicing VCF..."
+# 1. Extract requested samples and region without adding bcftools version/command headers
 bcftools view \
+  --no-version \
   --samples-file "$SAMPLE_LIST" \
   --regions "$REGION" \
   --min-ac 1 \
   --output-type z \
-  --output "${OUTPUT_DIR}/${DAA_ID}_${REGION}_raw.vcf.gz" \
+  --output "$RAW_VCF" \
   "$INPUT_VCF"
 
-# 3. Anonymize the header (Privacy Engineering)
-# Remove internal paths, command history, and quality scores that might leak info.
-
-echo "Sanitizing VCF Header..."
+# 2. Strip identifying/leaky fields and version/command metadata from headers
 bcftools annotate \
+  --no-version \
   --remove "ID,QUAL,INFO/AF,INFO/AC" \
-  "${OUTPUT_DIR}/${DAA_ID}_${REGION}_raw.vcf.gz" \
-  > "${OUTPUT_DIR}/${DAA_ID}_final_clean.vcf"
+  "$RAW_VCF" \
+  | grep -v '^##bcftools_' \
+  > "$CLEAN_VCF"
 
-# 4. Compress and Index for Delivery
-bgzip -f "${OUTPUT_DIR}/${DAA_ID}_final_clean.vcf"
-tabix -p vcf "${OUTPUT_DIR}/${DAA_ID}_final_clean.vcf.gz"
+# 3. Compress and index for downstream verification
+bgzip -f "$CLEAN_VCF"
+tabix -p vcf "${CLEAN_VCF}.gz"
 
-echo "========================================================"
-echo "Extraction Complete."
-echo "Output: ${OUTPUT_DIR}/${DAA_ID}_final_clean.vcf.gz"
-echo "Ready for de-identification and output checks."
-echo "========================================================"
+echo "Extraction complete: ${CLEAN_VCF}.gz"

@@ -48,6 +48,22 @@ variable "database_subnet_cidrs" {
 }
 
 # EKS Variables
+variable "eks_public_access_enabled" {
+  description = "Whether the EKS Kubernetes API endpoint is reachable publicly (keep false for TRE)"
+  type        = bool
+  default     = false
+}
+
+variable "eks_public_access_cidrs" {
+  description = "Restricted CIDR allow-list when eks_public_access_enabled is true (never 0.0.0.0/0)"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = !contains(var.eks_public_access_cidrs, "0.0.0.0/0")
+    error_message = "Public EKS API access must not be open to 0.0.0.0/0."
+  }
+}
+
 variable "node_group_min_size" {
   description = "Minimum number of nodes in the node group"
   type        = number
@@ -90,4 +106,14 @@ variable "redis_node_type" {
   description = "ElastiCache Redis node type"
   type        = string
   default     = "cache.t3.micro"
+}
+
+variable "redis_auth_token" {
+  description = "ElastiCache Redis AUTH token (16-128 chars; inject via secret manager or tfvars)"
+  type        = string
+  sensitive   = true
+  validation {
+    condition     = length(var.redis_auth_token) >= 16 && length(var.redis_auth_token) <= 128
+    error_message = "redis_auth_token must be between 16 and 128 characters."
+  }
 }

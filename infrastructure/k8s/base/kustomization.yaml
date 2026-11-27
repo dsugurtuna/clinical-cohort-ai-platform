@@ -5,8 +5,11 @@ namespace: clinical-cohort
 
 resources:
   - namespace.yaml
+  - storage.yaml
   - phenotype-nlp.yaml
   - governance-auditor.yaml
+  - clinical-ingestion.yaml
+  - genomic-bridge.yaml
   - ingress.yaml
 
 configMapGenerator:
@@ -14,22 +17,21 @@ configMapGenerator:
     literals:
       - LOG_LEVEL=INFO
       - ENVIRONMENT=production
+      - CLINICAL_DATA_DIR=/data/clinical
+      - HPC_DATA_DIR=/var/data/synthetic
 
-secretGenerator:
-  - name: database-credentials
-    type: Opaque
-    literals:
-      - host=postgres.clinical-cohort.svc.cluster.local
-      - port=5432
-      - username=admin
-      - password=CHANGE_ME_IN_PRODUCTION
-      - database=clinical_cohort_db
+# Secrets (`database-credentials` and `vlm-credentials`) must be provisioned
+# out-of-band via External Secrets Operator or cluster KMS rather than stored in git.
 
 images:
   - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/phenotype-nlp
-    newTag: latest
+    newTag: main
   - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/governance-auditor
-    newTag: latest
+    newTag: main
+  - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/clinical-ingestion
+    newTag: main
+  - name: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/genomic-bridge
+    newTag: main
 
 commonLabels:
   project: clinical-cohort

@@ -1,94 +1,70 @@
 # Deployment guide
 
-What you can run, what CI checks, and what has never been tried. Nothing in this repository has
-been deployed to a shared or production environment.
+What runs locally, what CI checks, and what remains architectural design only. Nothing in this
+repository has been deployed to a shared or production environment.
 
 ## Local, without Docker
 
-Needs Python 3.11, R (with `testthat`, `dplyr`, `tibble`, `stringr`, `checkmate`) and Node.js 22.
+Needs Python 3.10+ (3.11 in Docker/CI), R (with `testthat`, `dplyr`, `tibble`, `stringr`,
+`checkmate`, `data.table`), and Node.js 22.
 
 ```bash
 make test          # pytest for both Python services, testthat for both R services
-make lint          # ruff 0.16.9
+make eval-nlp      # run the 50-note synthetic VTE evaluation benchmark
+make lint          # ruff lint & format check
+make typecheck     # mypy across both Python services
 make ui            # npm ci + tsc + vite build
 make k8s-validate  # needs kubectl and kubeconform on PATH
-```
-
-To run one Python service directly:
-
-```bash
-cd services/phenotype-nlp
-../../.venv-nlp/bin/uvicorn main:app --port 8001   # the venv is created by `make test-nlp`
 ```
 
 ## Docker Compose
 
 | Command | Starts | Tested by CI |
 |---|---|---|
-| `make up` (`docker-compose.ci.yml`) | phenotype-nlp, governance-auditor, Postgres | Yes: the integration job builds these images and checks responses |
-| `make up-all` (`docker-compose.yml`) | the above plus the R services, nginx gateway, dashboard and Redis | No |
+| `make up` (`docker-compose.ci.yml`) | `phenotype-nlp`, `governance-auditor`, `postgres` | Yes |
+| `make up-all` (`docker-compose.yml`) | All 4 services, non-root `dashboard`, `api-gateway`, `postgres`, `redis` | No |
 
-`docker-compose.yml` bind-mounts `./data/clinical` and `/mnt/hpc/data` (read-only) into the R
-services. On Docker Desktop, `/mnt/hpc/data` has to be shared with Docker or removed from the file.
-
-Both compose files set a Postgres password in plain text. Nothing uses the database yet.
+`docker-compose.yml` mounts `./data/clinical` to `/data/clinical` (`clinical-ingestion`) and
+`${HPC_DATA_DIR:-./data/synthetic}` to `/var/data/synthetic` (`genomic-bridge`), both read-only.
+Compose files use local dev-only credential defaults (`${POSTGRES_PASSWORD:-dev_only_postgres_password}`,
+`${REDIS_PASSWORD:-dev_only_redis_password}`); never reuse dev defaults outside localhost.
 
 ## CI/CD (`.github/workflows/ci.yml`)
 
-The workflow runs on pushes to `main` or `develop`, on pull requests into them, and by hand.
+CI validates linting (`ruff`), Python unit tests (`pytest`), R unit tests (`testthat`), UI build
+(`tsc` + `vite build`), K8s manifest schema checks (`kubectl kustomize | kubeconform`), and live
+Docker Compose integration calls against `phenotype-nlp` and `governance-auditor`. Recommended CI
+hardening patches (pinned Trivy/Snyk, `mypy`, `npm run lint`, `terraform validate`, and R container
+smoke tests) are tracked separately outside the workflow file.
 
-| Job | Runs on | What it checks |
-|---|---|---|
-| Lint & Format Check | every push and PR | `ruff check` and `ruff format --check` (ruff 0.16.9) |
-| Security Scan | every push and PR | Trivy filesystem scan in report-only mode (`exit-code: 0`); Snyk with `continue-on-error`, which also needs a `SNYK_TOKEN` secret to authenticate. Neither can fail the build. |
-| Python Tests | every push and PR | pytest with coverage for both Python services |
-| R Tests | every push and PR | testthat for both R services |
-| Dashboard Build | every push and PR | `npm ci`, `tsc`, `vite build` |
-| Validate K8s Manifests | every push and PR | `kubectl kustomize` + `kubeconform` against Kubernetes 1.28 schemas |
-| Integration Tests | every push and PR, after lint and Python tests | builds `docker-compose.ci.yml`, calls both services and checks the response bodies |
-| Build & Push Images | pushes and manual runs on `main`, after integration and R tests | builds all four service images and pushes them to `ghcr.io/dsugurtuna/clinical-cohort-ai-platform/<service>` |
-| Deploy to Production | manual runs on `main` only | see below |
+## Kubernetes (`infrastructure/k8s/base` — Design Spec)
 
-The deploy job runs only when someone starts the workflow by hand (Actions, "CI/CD Pipeline",
-"Run workflow") on `main`. It needs a base64-encoded kubeconfig in a `KUBECONFIG` repository
-secret and fails with a clear message without one. There is no cluster behind this repository, so
-in practice it has never run.
+A self-contained Kustomize base defining `Namespace`, `ServiceAccount` (`clinical-cohort-sa`,
+`automountServiceAccountToken: false`), `PersistentVolumeClaim`s (`nlp-model-pvc`,
+`audit-logs-pvc`), `ConfigMap`, Deployments/Services/HPAs for all four services (non-root UID
+`1000`, `readOnlyRootFilesystem: true`, `ALL` capabilities dropped), Ingress with nginx regex
+path rewriting (`/api/v1/{nlp,audit,clinical,genomic}`), and NetworkPolicies (`default-deny-all`,
+ingress from `ingress-nginx`, DNS UDP/TCP `53` egress to `kube-system`, and service egress to
+Postgres `5432` / Redis `6379`).
 
-## Kubernetes (`infrastructure/k8s/base`)
+Before deploying to a real cluster:
 
-A single kustomize base for the two Python services: Namespace, two Deployments, two Services, two
-HorizontalPodAutoscalers, an Ingress, three NetworkPolicies, a ConfigMap and a Secret. CI checks
-that it renders and matches the Kubernetes 1.28 API schemas. That is a structural check only.
+- provision Secrets `database-credentials` and `vlm-credentials` via External Secrets Operator or
+  AWS Secrets Manager CSI Driver (no secret literals are committed in `kustomization.yaml`);
+- replace the placeholder Ingress host `api.clinical-cohort.example.org` and pin immutable image
+  digests instead of `:main`;
+- add environment overlays (`overlays/staging`, `overlays/production`) and real database/Redis
+  manifests or managed endpoints.
 
-Known gaps before it could run:
+## Terraform (`infrastructure/terraform/aws` — Design Spec)
 
-- It refers to objects it does not define: ServiceAccount `clinical-cohort-sa`, PersistentVolumeClaims
-  `nlp-model-pvc` and `audit-logs-pvc`, Secret `vlm-credentials`, Services `clinical-ingestion` and
-  `genomic-bridge` (Ingress backends), and a Postgres service.
-- `default-deny-all` blocks all egress and no policy allows any back, so pods cannot resolve DNS.
-- The Secret generator holds a placeholder password (`CHANGE_ME_IN_PRODUCTION`) in git. Use an
-  external secret store instead.
-- Pods carry `prometheus.io/scrape` annotations, but neither service exposes `/metrics`.
-- Images use the `latest` tag with `imagePullPolicy: Always`. Pin a digest or the `sha-` tag that
-  CI pushes.
-- The Ingress host is `api.clinical-cohort.example.org`, a placeholder.
-- There is no overlay per environment (`overlays/` does not exist).
+Architectural AWS specification for a Trusted Research Environment (TRE) — never planned or applied:
 
-## Terraform (`infrastructure/terraform/aws`)
-
-Describes a VPC with flow logs, an EKS cluster (version 1.28, a general node group and a GPU node
-group), RDS PostgreSQL 15 with storage encrypted by a KMS key, a single-node ElastiCache Redis,
-and security groups that allow the database and cache only from the EKS nodes.
-
-It has never been planned or applied, and CI does not run `terraform validate`. `terraform fmt
--check` currently reports whitespace differences in `main.tf`. Before using it:
-
-- create the S3 state bucket and DynamoDB lock table named in the `backend "s3"` block;
-- check the pinned versions (EKS 1.28, PostgreSQL 15.4, module majors) against what AWS and the
-  modules support today;
-- remove or justify `log_statement = all` on RDS, which writes every statement, including values,
-  to the logs;
-- add encryption at rest and in transit for Redis (the plain `aws_elasticache_cluster` resource
-  sets neither);
-- decide whether the GPU node group is needed: nothing in this repository uses a GPU;
-- remove the `kubernetes` and `helm` providers or use them; nothing does yet.
+- VPC across 3 AZs with Flow Logs and isolated database subnets;
+- EKS `1.31` with private-first API (`eks_public_access_enabled = false` by default, `0.0.0.0/0`
+  rejected via variable validation), KMS envelope encryption for Kubernetes Secrets, and a CPU-only
+  managed node group;
+- RDS PostgreSQL `15.8` with KMS storage encryption and `log_statement = "ddl"` (preventing query
+  literals and patient fields from entering database logs);
+- ElastiCache Redis replication group (`aws_elasticache_replication_group`) with KMS encryption at
+  rest, TLS in transit, and sensitive `redis_auth_token` variable validation.

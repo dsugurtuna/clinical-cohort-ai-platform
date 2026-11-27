@@ -14,21 +14,31 @@ Never include real patient or participant data in a report, an issue or a pull r
 
 ## Known security limitations
 
-These are gaps in the current code, not undiscovered vulnerabilities:
+These are known scope boundaries in this reference implementation:
 
-- No endpoint authenticates or authorises callers, and there is no TLS between containers.
-- `clinical-ingestion` `POST /harmonize` and `genomic-bridge` `POST /link-cohort` take file paths
-  from the caller and read them on the server. Do not expose them to untrusted clients.
-- The compose files and the Kubernetes Secret generator contain placeholder database passwords.
-- The Kubernetes NetworkPolicies are untested on a real cluster (see
-  [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-- The Terraform enables `log_statement = all` on RDS, which would put query values in the logs.
-- The CI security scan (Trivy, Snyk) reports findings but never fails the build.
+- No endpoint authenticates or authorises callers, and there is no mTLS between containers.
+- `clinical-ingestion` `POST /harmonize` and `genomic-bridge` `POST /link-cohort` read CSV/Excel
+  files inside configured server directories (`CLINICAL_DATA_DIR`, `GENOMIC_DATA_DIR`) with path
+  traversal checks; do not expose them without authentication.
+- Local `docker-compose*.yml` files provide dev-only fallback credentials for Postgres/Redis and
+  are not intended for production deployment.
+- Kubernetes and Terraform configurations are design-level reference specs that have never been
+  deployed to a live cluster or AWS account.
+- While `.github/workflows/ci.yml` currently runs Trivy/Snyk in non-blocking mode, recommended CI
+  hardening patches are tracked separately.
 
-## What the design tries to do
+## Implemented security controls
 
-- Keep steps apart: the text service never sees genomic paths, and the linkage service never sees
-  free text.
-- Keep identifiers out of logs: phenotype-nlp logs note length, not patient IDs or text.
-- Fail closed: the document auditor treats any reply it cannot parse as unsafe.
-- Say when something is mocked: the auditor reports `mocked: true` in every response.
+- **Non-root containers:** All four service Dockerfiles and the UI Nginx container run as non-root
+  users (`UID 1000` / `nginx`) with `readOnlyRootFilesystem: true` and `capabilities: drop: [ALL]`
+  in the Kubernetes manifests.
+- **Upload & type safety (`governance-auditor`):** Enforces a 10 MB upload cap, rejects empty files
+  and disallowed extensions, validates JSON boolean/numeric types strictly, and fails closed
+  (`is_safe = False`) on malformed VLM replies or non-empty PII findings.
+- **Path & shell input safety:** R services reject `..` traversal and paths outside configured base
+  directories; `vcf_slicer.sh` strictly validates `DAA_ID` and `REGION` regexes and strips
+  `--no-version` / `##bcftools_` command headers.
+- **PII-free logging:** Services log byte counts, character lengths, and aggregate status summaries
+  only — never patient IDs, note prose, or client filenames.
+- **TRE IaC hardening (design spec):** Terraform targets EKS `1.31` with private-first API access,
+  KMS envelope encryption for Secrets, RDS `log_statement = "ddl"`, and TLS/KMS-encrypted Redis.

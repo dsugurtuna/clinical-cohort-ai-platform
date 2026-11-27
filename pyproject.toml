@@ -1,4 +1,4 @@
-# Shared lint and format settings for the Python services (services/*).
+# Shared lint, test, and type-check settings for the Python services (services/*).
 # The ruff version is pinned in .github/workflows/ci.yml so new default rules
 # cannot turn the lint job red without a code change.
 [tool.ruff]
@@ -7,7 +7,24 @@ target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint.isort]
-known-first-party = ["main", "vte_extractor", "visual_pii_auditor"]
+known-first-party = ["eval_vte", "main", "sdc_check", "visual_pii_auditor", "vte_extractor"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = [
+    "services/phenotype-nlp/tests",
+    "services/governance-auditor/tests",
+]
+addopts = "--import-mode=importlib"
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = false
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["spacy", "spacy.*"]
+ignore_missing_imports = true

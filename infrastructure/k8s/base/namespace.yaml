@@ -5,3 +5,10 @@ metadata:
   labels:
     name: clinical-cohort
     environment: production
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: clinical-cohort-sa
+  namespace: clinical-cohort
+automountServiceAccountToken: false

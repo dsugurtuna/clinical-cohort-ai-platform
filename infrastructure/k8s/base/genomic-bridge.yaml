@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: genomic-bridge
+  namespace: clinical-cohort
+  labels:
+    app: genomic-bridge
+    version: v1.0.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: genomic-bridge
+  template:
+    metadata:
+      labels:
+        app: genomic-bridge
+        tier: service
+    spec:
+      serviceAccountName: clinical-cohort-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: genomic-bridge
+          image: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/genomic-bridge:main
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: HPC_DATA_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: clinical-cohort-config
+                  key: HPC_DATA_DIR
+            - name: GENOMIC_DATA_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: clinical-cohort-config
+                  key: HPC_DATA_DIR
+            - name: GENOMIC_EXPORT_DIR
+              value: /tmp/exports
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: genomic-bridge
+  namespace: clinical-cohort
+  labels:
+    app: genomic-bridge
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP
+      name: http
+  selector:
+    app: genomic-bridge

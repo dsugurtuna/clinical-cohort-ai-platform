@@ -9,7 +9,7 @@ services:
     ports:
       - "8001:8001"
     environment:
-      - MODEL_PATH=/models/en_core_sci_lg
+      - MODEL_PATH=en_core_web_sm
       - DB_HOST=postgres
     depends_on:
       postgres:

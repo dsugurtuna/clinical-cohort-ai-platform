@@ -31,24 +31,49 @@ test_that("drug matching is case-insensitive", {
 })
 
 # ---------------------------------------------------------------------------
-# Test: Data-quality flags
+# Test: Harmonisation pipeline (columns, UK/ISO dates, QC filtering)
 # ---------------------------------------------------------------------------
 
-test_that("date parsing succeeds for expected formats", {
-  # Use base R date parsing to avoid extra dependency
-  expect_false(is.na(as.Date("01-06-2021", format = "%d-%m-%Y")))
-  expect_false(is.na(as.Date("2021-06-01", format = "%Y-%m-%d")))
-  expect_true(is.na(as.Date("not-a-date", format = "%Y-%m-%d")))
+test_that("harmonise_prescribing_df parses UK/ISO dates and drops invalid/non-target rows", {
+  raw <- tibble::tibble(
+    "Patient ID" = c("P1", "P2", "P3", "P4"),
+    "Drug"       = c("Humira Pen", "Remicade", "Paracetamol", "Entyvio"),
+    "Rx Date"    = c("15-06-2021", "2021-06-01", "01-07-2021", "06/15/2021"),
+    "Dose"       = c("40mg", "100mg", "500mg", "300mg"),
+    "Frequency"  = c("Q2W", "Q8W", "PRN", "Q8W")
+  )
+
+  out <- harmonise_prescribing_df(raw, "SITE_A")
+  expect_equal(nrow(out), 2)
+  expect_equal(out$patient_id, c("P1", "P2"))
+  expect_equal(out$drug_name_std, c("Adalimumab", "Infliximab"))
+  expect_true(all(out$trust_id == "SITE_A"))
+})
+
+test_that("missing required prescribing columns trigger assertion error", {
+  incomplete <- tibble::tibble(patient_id = "P1", drug = "Humira")
+  expect_error(harmonise_prescribing_df(incomplete, "SITE_A"))
 })
 
 # ---------------------------------------------------------------------------
-# Test: trust_id validation
+# Test: trust_id & safe path validation
 # ---------------------------------------------------------------------------
 
-test_that("only allowed trust IDs pass checkmate assertion", {
-  expect_true(test_choice("CAMBS", VALID_TRUST_IDS))
-  expect_true(test_choice("LEEDS", VALID_TRUST_IDS))
+test_that("only synthetic site IDs pass checkmate assertion", {
+  expect_true(test_choice("SITE_A", VALID_TRUST_IDS))
+  expect_true(test_choice("SITE_B", VALID_TRUST_IDS))
+  expect_true(test_choice("SITE_C", VALID_TRUST_IDS))
+  expect_true(test_choice("SITE_D", VALID_TRUST_IDS))
   expect_false(test_choice("INVALID", VALID_TRUST_IDS))
+})
+
+test_that("path resolver rejects directory traversal and external paths", {
+  expect_error(resolve_safe_clinical_path("../etc/passwd", "/data/clinical"))
+  expect_error(resolve_safe_clinical_path("/etc/passwd", "/data/clinical"))
+  expect_equal(
+    resolve_safe_clinical_path("site_a/prescribing.xlsx", "/data/clinical"),
+    "/data/clinical/site_a/prescribing.xlsx"
+  )
 })
 
 test_that("column names are normalised", {

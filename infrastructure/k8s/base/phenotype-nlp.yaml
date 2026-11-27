@@ -5,7 +5,7 @@ metadata:
   namespace: clinical-cohort
   labels:
     app: phenotype-nlp
-    version: v2.0.0
+    version: v2.1.0
 spec:
   replicas: 3
   selector:
@@ -31,17 +31,19 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: phenotype-nlp
-          image: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/phenotype-nlp:latest
-          imagePullPolicy: Always
+          image: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/phenotype-nlp:main
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8001
               protocol: TCP
           env:
             - name: MODEL_PATH
-              value: /models/en_core_sci_lg
+              value: en_core_web_sm
             - name: LOG_LEVEL
               valueFrom:
                 configMapKeyRef:
@@ -52,23 +54,25 @@ spec:
                 secretKeyRef:
                   name: database-credentials
                   key: host
+                  optional: true
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: database-credentials
                   key: password
+                  optional: true
           resources:
             requests:
-              cpu: "500m"
-              memory: "1Gi"
+              cpu: "250m"
+              memory: "512Mi"
             limits:
-              cpu: "2000m"
-              memory: "4Gi"
+              cpu: "1000m"
+              memory: "2Gi"
           livenessProbe:
             httpGet:
               path: /health
               port: 8001
-            initialDelaySeconds: 60
+            initialDelaySeconds: 20
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3

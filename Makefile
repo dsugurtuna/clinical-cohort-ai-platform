@@ -1,12 +1,8 @@
 # ============================================================================
 # Clinical Cohort AI Platform - Makefile
 # ============================================================================
-# Every target here is one that CI also runs, or a thin wrapper around docker
-# compose. Python targets create one virtual environment per service, because
-# the two services pin different dependency sets.
-# ============================================================================
 
-.PHONY: help test test-nlp test-auditor test-r lint ui k8s-validate up up-all down logs clean
+.PHONY: help test test-nlp test-auditor test-r eval-nlp lint typecheck ui k8s-validate up up-all down logs clean
 
 .DEFAULT_GOAL := help
 
@@ -41,20 +37,27 @@ test-r: ## R tests (needs R with testthat, dplyr, tibble, stringr, checkmate)
 	cd services/clinical-ingestion && Rscript -e 'testthat::test_dir("tests", reporter = "summary")'
 	cd services/genomic-bridge && Rscript -e 'testthat::test_dir("tests", reporter = "summary")'
 
+eval-nlp: $(NLP_VENV)/bin/pytest ## Run synthetic 50-note VTE extraction benchmark
+	cd services/phenotype-nlp && ../../$(NLP_VENV)/bin/python eval_vte.py --model blank:en
+
 # --- Static checks ----------------------------------------------------------
 
 $(LINT_VENV)/bin/ruff:
 	$(PYTHON) -m venv $(LINT_VENV)
-	$(LINT_VENV)/bin/pip install -q ruff==$(RUFF_VERSION)
+	$(LINT_VENV)/bin/pip install -q ruff==$(RUFF_VERSION) mypy
 
 lint: $(LINT_VENV)/bin/ruff ## Ruff lint and format check (same version as CI)
 	$(LINT_VENV)/bin/ruff check services/
 	$(LINT_VENV)/bin/ruff format --check services/
 
+typecheck: $(LINT_VENV)/bin/ruff ## Run mypy across both Python services
+	$(LINT_VENV)/bin/mypy services/phenotype-nlp
+	$(LINT_VENV)/bin/mypy services/governance-auditor
+
 ui: ## Type-check and build the dashboard (needs Node.js 22)
 	cd ui && npm ci && npm run build
 
-k8s-validate: ## Render the kustomization and check it against K8s 1.28 schemas (needs kubectl, kubeconform)
+k8s-validate: ## Render the kustomization and check it against K8s schemas (needs kubectl, kubeconform)
 	kubectl kustomize infrastructure/k8s/base | kubeconform -strict -summary -kubernetes-version 1.28.0 -
 
 # --- Docker Compose ---------------------------------------------------------

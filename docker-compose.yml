@@ -1,15 +1,14 @@
-version: '3.8'
-
 services:
   # --- Frontend Layer ---
   dashboard:
-    build: ./ui
+    build:
+      context: ./ui
+      args:
+        VITE_API_URL: /api
     ports:
       - "3000:3000"
     depends_on:
       - api-gateway
-    environment:
-      - REACT_APP_API_URL=http://localhost:8000
 
   # --- API Gateway / Orchestration ---
   api-gateway:
@@ -23,13 +22,13 @@ services:
       - governance-auditor
 
   # --- Microservices ---
-  
+
   # 1. NLP Service (Python/spaCy/FastAPI). CPU only: the rule-based matcher needs no GPU.
   phenotype-nlp:
     build: ./services/phenotype-nlp
     command: uvicorn main:app --host 0.0.0.0 --port 8001
     environment:
-      - MODEL_PATH=/models/en_core_sci_lg
+      - MODEL_PATH=en_core_web_sm
       - DB_HOST=postgres
     depends_on:
       - postgres
@@ -48,30 +47,37 @@ services:
   clinical-ingestion:
     build: ./services/clinical-ingestion
     command: ["Rscript", "-e", "plumber::pr_run(plumber::pr('start_api.R'), host = '0.0.0.0', port = 8000)"]
+    environment:
+      - CLINICAL_DATA_DIR=/data/clinical
     volumes:
-      - ./data/clinical:/data/clinical
+      - ./data/clinical:/data/clinical:ro
 
-  # 4. Genomic Bridge (R/Bioconductor)
+  # 4. Genomic Bridge (R/Plumber)
   genomic-bridge:
     build: ./services/genomic-bridge
     command: ["Rscript", "-e", "plumber::pr_run(plumber::pr('start_linkage_service.R'), host = '0.0.0.0', port = 8000)"]
+    environment:
+      - HPC_DATA_DIR=/var/data/synthetic
+      - GENOMIC_DATA_DIR=/var/data/synthetic
+      - GENOMIC_EXPORT_DIR=/tmp/exports
     volumes:
-      - /mnt/hpc/data:/hpc/data:ro  # Read-only mount to HPC storage
+      - ${HPC_DATA_DIR:-./data/synthetic}:/var/data/synthetic:ro
 
   # --- Data Layer ---
   postgres:
     image: postgres:15-alpine
     environment:
       - POSTGRES_USER=admin
-      - POSTGRES_PASSWORD=secure_password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-dev_only_postgres_password}
       - POSTGRES_DB=clinical_cohort_db
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-dev_only_redis_password}"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
 volumes:
   postgres-data:

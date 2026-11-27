@@ -13,28 +13,43 @@ function() {
 
 #* Harmonise one prescribing extract
 #* @post /harmonize
-#* @param input_file Path, on the server, to the raw Excel (.xlsx) extract
-#* @param trust_id Site code accepted by process_trust_prescribing()
-function(input_file, trust_id) {
-  
-  # Validate input
-  if (!file.exists(input_file)) {
-    return(list(status = "error", message = "File not found"))
+#* @param input_file Relative path inside CLINICAL_DATA_DIR to the raw Excel (.xlsx) extract
+#* @param trust_id Synthetic site code accepted by process_trust_prescribing()
+function(input_file = "", trust_id = "", res) {
+  if (!test_choice(trust_id, VALID_TRUST_IDS)) {
+    res$status <- 400L
+    return(list(status = "error", message = "Invalid trust_id"))
   }
-  
+
+  safe_path <- tryCatch(
+    resolve_safe_clinical_path(input_file),
+    error = function(e) {
+      res$status <- 400L
+      NULL
+    }
+  )
+  if (is.null(safe_path)) {
+    return(list(status = "error", message = "Invalid input_file path"))
+  }
+
+  if (!file.exists(safe_path)) {
+    res$status <- 404L
+    return(list(status = "error", message = "Input extract not found"))
+  }
+
   tryCatch({
-    message(sprintf("Starting harmonisation for %s", input_file))
-    
-    result <- process_trust_prescribing(input_file, trust_id)
-    
+    message(sprintf("Starting harmonisation for site %s", trust_id))
+    result <- process_trust_prescribing(safe_path, trust_id)
+
     return(list(
       status = "success",
       rows_processed = nrow(result),
+      records = result,
       message = "Drug names standardised and rows passing QC kept (flat table, not OMOP CDM)"
     ))
-    
   }, error = function(e) {
-    return(list(status = "error", message = conditionMessage(e)))
+    res$status <- 500L
+    return(list(status = "error", message = "Harmonisation failed"))
   })
 }
 

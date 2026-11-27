@@ -5,7 +5,7 @@ metadata:
   namespace: clinical-cohort
   labels:
     app: governance-auditor
-    version: v1.0.0
+    version: v1.1.0
 spec:
   replicas: 2
   selector:
@@ -24,15 +24,19 @@ spec:
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: clinical-cohort-sa
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: governance-auditor
-          image: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/governance-auditor:latest
-          imagePullPolicy: Always
+          image: ghcr.io/dsugurtuna/clinical-cohort-ai-platform/governance-auditor:main
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8002
@@ -45,6 +49,7 @@ spec:
                 secretKeyRef:
                   name: vlm-credentials
                   key: api_key
+                  optional: true
             - name: AUDIT_LOG_PATH
               value: /var/log/audit
             - name: LOG_LEVEL
@@ -54,16 +59,16 @@ spec:
                   key: LOG_LEVEL
           resources:
             requests:
-              cpu: "1000m"
-              memory: "2Gi"
+              cpu: "100m"
+              memory: "256Mi"
             limits:
-              cpu: "4000m"
-              memory: "8Gi"
+              cpu: "500m"
+              memory: "512Mi"
           livenessProbe:
             httpGet:
               path: /health
               port: 8002
-            initialDelaySeconds: 30
+            initialDelaySeconds: 20
             periodSeconds: 10
           readinessProbe:
             httpGet:
@@ -79,6 +84,9 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
       volumes:
         - name: audit-logs
           persistentVolumeClaim:
