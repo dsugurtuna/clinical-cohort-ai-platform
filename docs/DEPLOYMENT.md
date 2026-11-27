@@ -34,8 +34,8 @@ Compose files use local dev-only credential defaults (`${POSTGRES_PASSWORD:-dev_
 CI validates linting (`ruff`), Python unit tests (`pytest`), R unit tests (`testthat`), UI build
 (`tsc` + `vite build`), K8s manifest schema checks (`kubectl kustomize | kubeconform`), and live
 Docker Compose integration calls against `phenotype-nlp` and `governance-auditor`. Recommended CI
-hardening patches (pinned Trivy/Snyk, `mypy`, `npm run lint`, `terraform validate`, and R container
-smoke tests) are tracked separately outside the workflow file.
+hardening patches (pinned Trivy/Snyk, `mypy`, `npm run lint`, and `terraform validate`)
+are tracked separately outside the workflow file.
 
 ## Kubernetes (`infrastructure/k8s/base` — Design Spec)
 

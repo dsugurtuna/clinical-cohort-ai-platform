@@ -44,7 +44,7 @@ eval-nlp: $(NLP_VENV)/bin/pytest ## Run synthetic 50-note VTE extraction benchma
 
 $(LINT_VENV)/bin/ruff:
 	$(PYTHON) -m venv $(LINT_VENV)
-	$(LINT_VENV)/bin/pip install -q ruff==$(RUFF_VERSION) mypy
+	$(LINT_VENV)/bin/pip install -q ruff==$(RUFF_VERSION) mypy types-PyYAML fastapi pydantic pytest httpx python-multipart
 
 lint: $(LINT_VENV)/bin/ruff ## Ruff lint and format check (same version as CI)
 	$(LINT_VENV)/bin/ruff check services/
@@ -54,11 +54,11 @@ typecheck: $(LINT_VENV)/bin/ruff ## Run mypy across both Python services
 	$(LINT_VENV)/bin/mypy services/phenotype-nlp
 	$(LINT_VENV)/bin/mypy services/governance-auditor
 
-ui: ## Type-check and build the dashboard (needs Node.js 22)
-	cd ui && npm ci && npm run build
+ui: ## Lint, type-check, and build the dashboard (needs Node.js 22)
+	cd ui && npm ci && npm run lint && npm run build
 
 k8s-validate: ## Render the kustomization and check it against K8s schemas (needs kubectl, kubeconform)
-	kubectl kustomize infrastructure/k8s/base | kubeconform -strict -summary -kubernetes-version 1.28.0 -
+	kubectl kustomize infrastructure/k8s/base | kubeconform -strict -summary -kubernetes-version 1.31.0 -
 
 # --- Docker Compose ---------------------------------------------------------
 
