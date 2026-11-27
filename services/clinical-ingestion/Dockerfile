@@ -1,17 +1,21 @@
-FROM rocker/r-ver:4.2.0
+FROM rocker/r-ver:4.4.2
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libcurl4-openssl-dev \
+    libsodium-dev \
     libssl-dev \
     libxml2-dev \
+    pkg-config \
+    zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install required R packages and fail the build if any package fails to install
-RUN Rscript -e "pkgs <- c('plumber', 'dplyr', 'stringr', 'readxl', 'checkmate', 'jsonlite'); install.packages(pkgs, repos='https://cloud.r-project.org'); missing <- setdiff(pkgs, rownames(installed.packages())); if (length(missing) > 0) stop('Failed to install packages: ', paste(missing, collapse=', '))"
+# Install required R packages using rocker's preconfigured binary repo and fail closed if missing
+RUN Rscript -e "pkgs <- c('plumber', 'dplyr', 'stringr', 'readxl', 'checkmate', 'jsonlite'); install.packages(pkgs); missing <- setdiff(pkgs, rownames(installed.packages())); if (length(missing) > 0) stop('Failed to install packages: ', paste(missing, collapse=', '))"
 
-RUN groupadd --gid 1000 appuser \
-    && useradd --uid 1000 --gid 1000 --create-home appuser
+RUN set -eux; \
+    if ! getent group 1000 >/dev/null; then groupadd --gid 1000 appuser; fi; \
+    if ! id -u 1000 >/dev/null 2>&1; then useradd --uid 1000 --gid 1000 --create-home appuser; fi
 
 WORKDIR /app
 COPY --chown=1000:1000 . .
