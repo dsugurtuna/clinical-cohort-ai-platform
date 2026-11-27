@@ -48,7 +48,7 @@ class AuditResponse(BaseModel):
 
 
 class SDCRequest(BaseModel):
-    records: list[dict[str, Any]] = Field(..., min_length=1, max_length=10_000)
+    records: list[dict[str, Any]]
     threshold: int = Field(default=5, ge=2, le=100)
     columns: list[str] | None = None
 
@@ -174,6 +174,11 @@ async def audit_document(file: Annotated[UploadFile, File()]) -> AuditResponse:
 @app.post("/audit/sdc", response_model=SDCResponse)
 async def audit_statistical_disclosure(payload: SDCRequest) -> SDCResponse:
     """Run 1-way and 2-way small-cell disclosure checks on candidate tabular records."""
+    if not payload.records or len(payload.records) > 10_000:
+        raise HTTPException(
+            status_code=422,
+            detail="records must contain between 1 and 10000 items",
+        )
     try:
         sdc_result = check_disclosure_risk(
             records=payload.records,
